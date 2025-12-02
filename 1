@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""
+Simple FastMCP Server with JWT Token Authentication
+- Protects tools with JWT token verification
+- Uses oidc-provider-mock (running on localhost:9400)
+"""
+
+from fastmcp import FastMCP
+from fastmcp.server.auth.providers.jwt import JWTVerifier
+import uvicorn
+
+# ============================================================
+# STEP 1: Setup JWT Authentication
+# ============================================================
+# This tells FastMCP to check JWT tokens from oidc-provider-mock
+
+auth = JWTVerifier(
+    # The URL where oidc-provider-mock is running
+    issuer="http://localhost:9400",
+    # URL to get the public keys (for verifying JWT signatures)
+    jwks_uri="http://localhost:9400/jwks",
+    # Any value here (FastMCP checks the token's "aud" claim)
+    audience="mcp-server"
+)
+
+# ============================================================
+# STEP 2: Create FastMCP Server with Authentication
+# ============================================================
+# All tools in this server will require a valid JWT token
+
+mcp = FastMCP(
+    name="Calculator Server",
+    auth=auth
+)
+
+# ============================================================
+# STEP 3: Define Protected Tools
+# ============================================================
+# These tools can ONLY be called if you provide a valid JWT token
+
+@mcp.tool()
+def add(a: int, b: int) -> int:
+    """Add two numbers together."""
+    result = a + b
+    print(f"✓ ADD: {a} + {b} = {result}")
+    return result
+
+
+@mcp.tool()
+def subtract(a: int, b: int) -> int:
+    """Subtract two numbers."""
+    result = a - b
+    print(f"✓ SUBTRACT: {a} - {b} = {result}")
+    return result
+
+# ============================================================
+# STEP 4: Run the Server
+# ============================================================
+
+if __name__ == "__main__":
+    # Create the HTTP app
+    app = mcp.http_app(path="/mcp")
+    
+    print("""
+    ╔════════════════════════════════════════════════════╗
+    ║   FastMCP Server with JWT Authentication          ║
+    ║━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ║
+    ║                                                    ║
+    ║  Server: http://localhost:8000/mcp               ║
+    ║  Auth: JWT from http://localhost:9400            ║
+    ║                                                    ║
+    ║  Tools Protected:                                 ║
+    ║  • add(a, b)                                      ║
+    ║  • subtract(a, b)                                 ║
+    ║                                                    ║
+    ║  All tools require valid JWT token               ║
+    ║  in Authorization: Bearer <token> header          ║
+    ║                                                    ║
+    ╚════════════════════════════════════════════════════╝
+    """)
+    
+    # Run on port 8000
+    uvicorn.run(app, host="0.0.0.0", port=8000)
